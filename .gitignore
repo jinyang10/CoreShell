@@ -1,0 +1,7 @@
+# build output (run make to rebuild)
+*.o
+mysh
+mysh.exe
+
+# created by the shell at runtime
+BackingStore/
