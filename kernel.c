@@ -14,6 +14,8 @@
 #define QUEUE_LENGTH 10
 #define MAX_INT 2147483646
 
+//chooses/schedules PCBs, updates their page tables and handles page loading
+    
 PCB* readyQueue[QUEUE_LENGTH];
 
 extern size_t sizeVarStore;
@@ -204,23 +206,12 @@ PCB* getFrameOwner(int frameNum) {
     return NULL;
 }
 
+// memory is full: evict the least recently used frame (LRU),
+// which can belong to any process, and print what was in it
 int findVictim(PCB* pcb) {
-    int frameNum = rand() % sizeFrameStore;
-
-    while (true) {
-        while (isFrameOfPCB(pcb, frameNum) == 1) {
-            frameNum = (frameNum + 1) % sizeFrameStore;
-        }
-
-        PCB* victim = getFrameOwner(frameNum);
-        if (victim == NULL) return frameNum;
-
-        if (victim->pageTable[victim->pc_page] != frameNum) {
-            return frameNum;
-        }
-
-        frameNum = (frameNum + 1) % sizeFrameStore;
-    }
+    int frameNum = find_lru_frame();
+    print_victim_page(frameNum);
+    return frameNum;
 }
 
 void updatePageTable(PCB* pcb, int pageNum, int frameNum, int victimFrame) {
@@ -268,6 +259,11 @@ void resolvePageFault(PCB* pcb) {
     pcb->PC = pcb->pageTable[pcb->pc_page];
     pcb->pc_offset = 0;
 }
+
+//assign random pid to file containing instructions
+//create backing store file: contains copies of each file
+//count number of pages for the file
+// create pcb for the file
 
 int myinit(const char *filename) {
     FILE* fp;
@@ -350,6 +346,8 @@ int get_scheduling_policy_number(char* policy) {
     return 15;
 }
 
+//scheduler selects the next pcb to run based on policy number
+//calls CPU to run 
 int scheduler(int policyNumber) {
     int error_code = 0;
     int cpu_quanta_per_program = 2;
@@ -377,34 +375,22 @@ int scheduler(int policyNumber) {
 
         PCB *firstPCB = ready_queue_peek(0);
 
-        load_PCB_TO_CPU(firstPCB->PC);
-        cpu_set_offset(firstPCB->pc_offset);
+        int rc = cpu_run(firstPCB, cpu_quanta_per_program);
 
-        int rc = cpu_run(cpu_quanta_per_program);
-        int newOffset = cpu_get_offset();
-
-        if (rc == 2) {
-            if (firstPCB->pc_page == firstPCB->num_pages - 1 && newOffset >= 3) {
-                freeFramesPCB(firstPCB);
-                ready_queue_pop(0, true);
-            } else {
-                resolvePageFault(firstPCB);
-
-                PCB temp = ready_queue_pop(0, true);
-                ready_queue_add_to_end(&temp);
-            }
-        } else if (rc < 0) {
+        if (rc == 1) {
+            // program finished, so take it off the queue
             ready_queue_pop(0, true);
-        } else {
-            firstPCB->pc_offset = newOffset;
+        } else if (rc == 2) {
+            // page fault: load the missing page, then send the process
+            // to the back of the queue even if its time slice wasn't used up
+            resolvePageFault(firstPCB);
 
-            if (policyNumber == 0 || policyNumber == 1) {
-                PCB temp = ready_queue_pop(0, true);
-                ready_queue_add_to_end(&temp);
-            } else {
-                PCB temp = ready_queue_pop(0, true);
-                ready_queue_add_to_end(&temp);
-            }
+            PCB temp = ready_queue_pop(0, true);
+            ready_queue_add_to_end(&temp);
+        } else {
+            // time slice used up, so go to the back of the queue
+            PCB temp = ready_queue_pop(0, true);
+            ready_queue_add_to_end(&temp);
         }
     }
 

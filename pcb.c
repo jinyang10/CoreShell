@@ -6,6 +6,8 @@
 
 /*
  * In this implementation, pid is the same as the backing-store file ID.
+
+ * creates PCBs and checks which frames belong to a process
  */
 PCB* makePCB(int numPages, char* pid) {
     PCB *newPCB = malloc(sizeof(PCB));

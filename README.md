@@ -42,7 +42,7 @@ Implements multiple scheduling algorithms:
 * Supports:
 
   * Page faults
-  * Page replacement (victim selection)
+  * Page replacement (least recently used frame is evicted)
   * Lazy loading
 
 ---
@@ -51,7 +51,7 @@ Implements multiple scheduling algorithms:
 
 * **Frame Store** (simulated physical memory)
 * **Variable Store** (key-value shell memory)
-* Configurable sizes:
+* Sizes set at compile time (`make mysh framesize=X varmemsize=Y`):
 
   * Example: `Frame Store Size = 21`, `Variable Store Size = 10`
 
@@ -107,8 +107,10 @@ CoreShell/
 ### 🔧 Compile
 
 ```bash
-make
+make mysh framesize=18 varmemsize=10
 ```
+
+Both sizes are in lines. The frame store holds 3 lines per frame.
 
 ### ▶️ Run shell
 
@@ -122,12 +124,12 @@ make
 
 ### Run test cases
 
+Each test case expects a frame store size (the first line of its `_result` file):
+
 ```bash
-./mysh < tc1
-./mysh < tc2
-./mysh < tc3
-./mysh < tc4
-./mysh < tc5
+make mysh framesize=18 varmemsize=10 && ./mysh < tc1   # tc1, tc2, tc4 use 18
+make mysh framesize=21 varmemsize=10 && ./mysh < tc3
+make mysh framesize=6 varmemsize=10 && ./mysh < tc5
 ```
 
 ### Compare output
@@ -142,7 +144,7 @@ diff output.txt tc3_result
 ## 🧠 Key Concepts Demonstrated
 
 * Virtual Memory (paging, page tables)
-* Page Replacement (victim selection)
+* Page Replacement (LRU)
 * CPU Scheduling algorithms
 * Process lifecycle management (PCB)
 * Memory abstraction & simulation
@@ -161,7 +163,7 @@ diff output.txt tc3_result
 ## 🛠️ Future Improvements
 
 * More realistic AGING implementation
-* Improved page replacement strategies (LRU, FIFO)
+* Other page replacement strategies (FIFO, clock)
 * Dynamic memory resizing
 * Cross-platform filesystem support
 * Better error handling

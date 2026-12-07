@@ -4,11 +4,23 @@
 #include <stdbool.h>
 
 #define SHELL_MEM_LENGTH 1000
-#define FS 500
-#define VS 500
 
-int frameSize = FS;
-int varMemSize = VS;
+// sizes are set at compile time: make mysh framesize=X varmemsize=Y
+// these defaults are only used if gcc is run without them
+#ifndef FRAME_STORE_SIZE
+#define FRAME_STORE_SIZE 18
+#endif
+#ifndef VAR_STORE_SIZE
+#define VAR_STORE_SIZE 10
+#endif
+
+// a frame holds 3 lines, so the frame count is the line count / 3
+#define NUM_FRAMES (FRAME_STORE_SIZE / 3)
+
+// stores shell variables and program instructions in frames
+
+int frameSize = FRAME_STORE_SIZE;
+int varMemSize = VAR_STORE_SIZE;
 
 struct memory_struct {
     char *var;
@@ -19,11 +31,49 @@ struct frame_struct {
     struct memory_struct frame[3];
 };
 
-struct frame_struct frameStore[500];
-struct memory_struct varStore[500];
+struct frame_struct frameStore[NUM_FRAMES];
+struct memory_struct varStore[VAR_STORE_SIZE];
 
-size_t sizeVarStore = 500;
-size_t sizeFrameStore = 500;
+size_t sizeVarStore = VAR_STORE_SIZE;
+size_t sizeFrameStore = NUM_FRAMES;
+
+// for LRU: when each frame was last used, counted in lines run
+int frameLastUsed[NUM_FRAMES];
+int clockTime = 0;
+
+// mark a frame as just used
+void touch_frame(int frameNum) {
+    clockTime++;
+    frameLastUsed[frameNum] = clockTime;
+}
+
+// the least recently used frame is the one with the oldest time
+int find_lru_frame() {
+    int lru = 0;
+    for (int i = 1; i < sizeFrameStore; i++) {
+        if (frameLastUsed[i] < frameLastUsed[lru]) {
+            lru = i;
+        }
+    }
+    return lru;
+}
+
+// print the page we're about to throw out
+void print_victim_page(int frameNum) {
+    printf("Page fault! Victim page contents:\n");
+    for (int i = 0; i < 3; i++) {
+        if (strcmp(frameStore[frameNum].frame[i].var, "none") == 0) {
+            break;
+        }
+        char *line = frameStore[frameNum].frame[i].value;
+        printf("%s", line);
+        // the last line of a file may not end in a newline
+        if (line[strlen(line) - 1] != '\n') {
+            printf("\n");
+        }
+    }
+    printf("End of victim page contents.\n");
+}
 
 // check frame slot at frameNum, offset; 1 if occupied, 0 if not
 int checkFrame(int frameNum, int offset) {
@@ -50,6 +100,7 @@ void mem_init() {
             frameStore[i].frame[j].var = "none";
             frameStore[i].frame[j].value = "none";
         }
+        frameLastUsed[i] = 0;
     }
     resetmem();
 }
@@ -87,6 +138,7 @@ void clean_mem(int frameNum) {
     }
 }
 
+//copy one page from a backing store file into a physical frame
 int load_page_to_mem(FILE* fp, int pageNum, int frameNum, char* fileID) {
     rewind(fp);
 
@@ -113,9 +165,12 @@ int load_page_to_mem(FILE* fp, int pageNum, int frameNum, char* fileID) {
         i++;
     }
 
+    // a freshly loaded page counts as used
+    touch_frame(frameNum);
     return 0;
 }
 
+//find first fully free frame
 int findFrame() {
     for (int i = 0; i < sizeFrameStore; i++) {
         int freeFrame = 1;
