@@ -1,5 +1,3 @@
-![CoreShell](coreshell.jpg)
-
 # 🖥️ CoreShell — OS-Inspired Shell with Paging & Scheduling (C)
 
 A custom command-line shell written in C that simulates core operating system concepts including **process scheduling, paging, memory management, and page replacement**.
@@ -30,7 +28,7 @@ Implements multiple scheduling algorithms:
 * **FCFS (First Come First Serve)**
 * **RR (Round Robin, quantum = 2)**
 * **SJF (Shortest Job First)**
-* **AGING (priority improvement over time)**
+* **AGING** (simplified: re-sorts the queue by job length before each one-line slice; it has no wait counter)
 
 ---
 
@@ -95,8 +93,7 @@ CoreShell/
 ├── *.h                # Header files
 ├── Makefile           # Build config
 │
-├── prog1 ... prog12   # Test programs
-├── tc1 ... tc5        # Test cases
+├── testcases_public/  # Test programs (prog1 ... prog12) and cases (tc1 ... tc5)
 └── BackingStore/      # Simulated disk (runtime)
 ```
 
@@ -124,19 +121,57 @@ Both sizes are in lines. The frame store holds 3 lines per frame.
 
 ### Run test cases
 
-Each test case expects a frame store size (the first line of its `_result` file):
+The test files are in `testcases_public/`. Each test case expects a frame store size (the first line of its `_result` file):
 
 ```bash
-make mysh framesize=18 varmemsize=10 && ./mysh < tc1   # tc1, tc2, tc4 use 18
-make mysh framesize=21 varmemsize=10 && ./mysh < tc3
-make mysh framesize=6 varmemsize=10 && ./mysh < tc5
+make mysh framesize=18 varmemsize=10 && (cd testcases_public && ../mysh < tc1)   # tc1, tc2, tc4 use 18
+make mysh framesize=21 varmemsize=10 && (cd testcases_public && ../mysh < tc3)
+make mysh framesize=6 varmemsize=10 && (cd testcases_public && ../mysh < tc5)
 ```
 
 ### Compare output
 
 ```bash
-./mysh < tc3 > output.txt
-diff output.txt tc3_result
+cd testcases_public
+../mysh < tc3 > output.txt
+diff -bB output.txt tc3_result   # ignore trailing whitespace
+```
+
+### Example: round robin with one page eviction
+
+Output of `tc3` with a 21-line frame store (7 frames of 3 lines):
+
+```text
+$ cat tc3
+exec prog7 prog8 prog9 RR
+$ ../mysh < tc3
+Frame Store Size = 21; Variable Store Size = 10
+P7L1
+P7L2
+P8L1
+P8L2
+P9L1
+P9L2
+P7L3
+P7L4
+P8L3
+P8L4
+P9L3
+P9L4
+P7L5
+P7L6
+P8L5
+P8L6
+P9L5
+P9L6
+Page fault! Victim page contents:
+echo P7L1
+echo P7L2
+echo P7L3
+End of victim page contents.
+P7L7
+P8L7
+P8L8
 ```
 
 ---
